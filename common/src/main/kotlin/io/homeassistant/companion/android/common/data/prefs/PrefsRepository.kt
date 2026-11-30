@@ -211,6 +211,14 @@ interface PrefsRepository {
 
     suspend fun setAssistListeningChimeEnabled(enabled: Boolean)
 
+    /**
+     * Whether Assist reopens the microphone after every spoken response so follow-ups need no new
+     * wake word. Disabled by default: otherwise only agent-requested continuation applies.
+     */
+    suspend fun isAssistAlwaysContinueEnabled(): Boolean
+
+    suspend fun setAssistAlwaysContinueEnabled(enabled: Boolean)
+
     suspend fun getSelectedWakeWord(): String?
 
     suspend fun setSelectedWakeWord(wakeWord: String)

@@ -123,6 +123,13 @@ abstract class AssistViewModelBase(
     private var conversationId: String? = null
     private var continueConversation = AtomicBoolean(false)
 
+    /**
+     * When true, every spoken response reopens the microphone for a follow-up, even if the
+     * conversation agent did not ask to continue. Listening stops on its own once the user is
+     * silent, because the pipeline then ends in an STT error instead of an intent response.
+     */
+    protected open val alwaysContinueConversation: Boolean = false
+
     suspend fun isRegistered(): Boolean = serverManager.isRegistered()
 
     abstract fun getInput(): AssistInputMode?
@@ -282,7 +289,7 @@ abstract class AssistViewModelBase(
     private fun handleIntentEnd(data: AssistPipelineIntentEnd?, onEvent: (AssistEvent) -> Unit) {
         val intentOutput = data?.intentOutput ?: return
         conversationId = intentOutput.conversationId
-        continueConversation.set(intentOutput.continueConversation)
+        continueConversation.set(intentOutput.continueConversation || alwaysContinueConversation)
         intentOutput.response.speech?.plain?.get("speech")?.let { speech ->
             onEvent(AssistEvent.Message.Output(speech))
         }

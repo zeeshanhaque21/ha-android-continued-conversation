@@ -5,6 +5,7 @@ import android.content.pm.PackageManager
 import io.homeassistant.companion.android.common.assist.AssistAudioStrategy
 import io.homeassistant.companion.android.common.assist.AssistChimeUseCase
 import io.homeassistant.companion.android.common.data.integration.IntegrationRepository
+import io.homeassistant.companion.android.common.data.prefs.PrefsRepository
 import io.homeassistant.companion.android.common.data.servers.ServerConnectionStateProvider
 import io.homeassistant.companion.android.common.data.servers.ServerManager
 import io.homeassistant.companion.android.common.data.servers.UrlState
@@ -37,6 +38,7 @@ import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -62,6 +64,7 @@ class AssistViewModelTest {
     private val webSocketRepository: WebSocketRepository = mockk(relaxed = true)
     private val integrationRepository: IntegrationRepository = mockk(relaxed = true)
     private val chimeUseCase: AssistChimeUseCase = mockk(relaxed = true)
+    private val prefsRepository: PrefsRepository = mockk(relaxed = true)
 
     private lateinit var viewModel: AssistViewModel
 
@@ -127,6 +130,7 @@ class AssistViewModelTest {
             serverManager = serverManager,
             audioUrlPlayer = audioUrlPlayer,
             chimeUseCase = chimeUseCase,
+            prefsRepository = prefsRepository,
             application = application,
             initialAudioStrategy = audioStrategy,
             // Shares the scheduler of the main test dispatcher so runCurrent() also runs the audio coroutines.
@@ -773,6 +777,77 @@ class AssistViewModelTest {
 
             // The continued turn is hands-free, so it chimes even though the session started from the screen.
             assertEquals(listOf(CHIME, CAPTURE), events)
+        }
+
+        @Test
+        fun `Given always continue enabled when the agent does not ask to continue then reopen the microphone`() = runTest {
+            coEvery { prefsRepository.isAssistAlwaysContinueEnabled() } returns true
+
+            val eventsAfterTurn = finishSpokenTurn(agentContinues = false)
+
+            assertEquals(listOf(CHIME, CAPTURE), eventsAfterTurn)
+        }
+
+        @Test
+        fun `Given always continue disabled when the agent does not ask to continue then do not reopen the microphone`() = runTest {
+            coEvery { prefsRepository.isAssistAlwaysContinueEnabled() } returns false
+
+            val eventsAfterTurn = finishSpokenTurn(agentContinues = false)
+
+            assertTrue(eventsAfterTurn.isEmpty())
+        }
+
+        /**
+         * Runs one spoken turn to the end of its TTS playback and returns the audio events recorded
+         * after the initial capture, i.e. whether the microphone was reopened.
+         */
+        private suspend fun TestScope.finishSpokenTurn(agentContinues: Boolean): List<String> {
+            val pipelineEvents = MutableSharedFlow<AssistPipelineEvent>()
+            coEvery {
+                webSocketRepository.runAssistPipelineForVoice(any(), any(), anyNullable(), anyNullable(), anyNullable())
+            } returns pipelineEvents
+            val connectionStateProvider = mockk<ServerConnectionStateProvider>()
+            coEvery { serverManager.connectionStateProvider(any()) } returns connectionStateProvider
+            every { connectionStateProvider.urlFlow(anyNullable()) } returns flowOf(
+                UrlState.HasUrl(URL("http://test-ha.local")),
+            )
+            val playbackStates = MutableSharedFlow<PlaybackState>()
+            every { audioUrlPlayer.playAudio(any(), any()) } returns playbackStates
+
+            viewModel = createAndInitialize(hasPermission = true, fromSystemAssistant = false, audioStrategy = audioStrategy)
+            runCurrent()
+            events.clear()
+
+            pipelineEvents.emit(AssistPipelineEvent(AssistPipelineEventType.STT_END, null))
+            runCurrent()
+            pipelineEvents.emit(
+                AssistPipelineEvent(
+                    type = AssistPipelineEventType.INTENT_END,
+                    data = AssistPipelineIntentEnd(
+                        intentOutput = ConversationResponse(
+                            response = ConversationSpeechResponse(
+                                speech = ConversationSpeechPlainResponse(plain = mapOf("speech" to "Done.")),
+                            ),
+                            conversationId = "test-conv",
+                            continueConversation = agentContinues,
+                        ),
+                    ),
+                ),
+            )
+            runCurrent()
+            pipelineEvents.emit(
+                AssistPipelineEvent(
+                    type = AssistPipelineEventType.TTS_END,
+                    data = AssistPipelineTtsEnd(
+                        ttsOutput = TtsOutputResponse(mimeType = "audio/mpeg", url = "/api/tts_proxy/test.mp3"),
+                    ),
+                ),
+            )
+            runCurrent()
+            playbackStates.emit(PlaybackState.PLAYING)
+            playbackStates.emit(PlaybackState.STOP_PLAYING)
+            runCurrent()
+            return events.toList()
         }
     }
 }

@@ -20,6 +20,7 @@ import io.homeassistant.companion.android.common.assist.AssistAudioStrategy
 import io.homeassistant.companion.android.common.assist.AssistChimeUseCase
 import io.homeassistant.companion.android.common.assist.AssistEvent
 import io.homeassistant.companion.android.common.assist.AssistViewModelBase
+import io.homeassistant.companion.android.common.data.prefs.PrefsRepository
 import io.homeassistant.companion.android.common.data.servers.ServerManager
 import io.homeassistant.companion.android.common.data.websocket.impl.entities.AssistPipelineResponse
 import io.homeassistant.companion.android.common.util.AudioUrlPlayer
@@ -61,6 +62,7 @@ class AssistViewModel internal constructor(
     initialAudioStrategy: AssistAudioStrategy,
     audioUrlPlayer: AudioUrlPlayer,
     private val chimeUseCase: AssistChimeUseCase,
+    private val prefsRepository: PrefsRepository,
     application: Application,
     audioDispatcher: CoroutineDispatcher,
 ) : AssistViewModelBase(serverManager, initialAudioStrategy, audioUrlPlayer, application, audioDispatcher) {
@@ -71,8 +73,17 @@ class AssistViewModel internal constructor(
         @Assisted initialAudioStrategy: AssistAudioStrategy,
         audioUrlPlayer: AudioUrlPlayer,
         chimeUseCase: AssistChimeUseCase,
+        prefsRepository: PrefsRepository,
         application: Application,
-    ) : this(serverManager, initialAudioStrategy, audioUrlPlayer, chimeUseCase, application, Dispatchers.Default)
+    ) : this(
+        serverManager,
+        initialAudioStrategy,
+        audioUrlPlayer,
+        chimeUseCase,
+        prefsRepository,
+        application,
+        Dispatchers.Default,
+    )
 
     @AssistedFactory
     interface Factory {
@@ -94,6 +105,10 @@ class AssistViewModel internal constructor(
     private val allPipelines = mutableMapOf<Int, List<AssistPipelineResponse>>()
     private var selectedPipeline: AssistPipelineResponse? = null
     private var wakeWordPhrase: String? = null
+
+    /** Cached value of the "keep listening after each reply" setting, loaded when the session is created. */
+    private var alwaysContinue = false
+    override val alwaysContinueConversation: Boolean get() = alwaysContinue
 
     private var recorderAutoStart = true
     private var requestPermission: (() -> Unit)? = null
@@ -149,6 +164,7 @@ class AssistViewModel internal constructor(
             this@AssistViewModel.hasPermission = hasPermission
             this@AssistViewModel.wakeWordPhrase = wakeWordPhrase
             this@AssistViewModel.sessionTrigger = launchTrigger
+            alwaysContinue = prefsRepository.isAssistAlwaysContinueEnabled()
             serverId?.let {
                 filteredServerId = serverId
                 selectedServerId = serverId

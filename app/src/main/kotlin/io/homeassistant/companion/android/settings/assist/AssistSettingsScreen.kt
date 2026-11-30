@@ -136,6 +136,7 @@ fun AssistSettingsScreen(viewModel: AssistSettingsViewModel, modifier: Modifier 
                 roleRequestLauncher.launch(viewModel.getSetDefaultAssistantIntent())
             },
             onToggleListeningChime = viewModel::onToggleListeningChime,
+            onToggleAlwaysContinue = viewModel::onToggleAlwaysContinue,
             onToggleWakeWord = { enabled ->
                 if (enabled && !togglePermissionState.status.isGranted) {
                     togglePermissionState.launchPermissionRequest()
@@ -158,6 +159,7 @@ internal fun AssistSettingsContent(
     hasAudioPermission: Boolean,
     onSetDefaultAssistant: () -> Unit,
     onToggleListeningChime: (Boolean) -> Unit,
+    onToggleAlwaysContinue: (Boolean) -> Unit,
     onToggleWakeWord: (Boolean) -> Unit,
     onSelectWakeWord: (MicroWakeWordModelConfig) -> Unit,
     onStartTestWakeWord: () -> Unit,
@@ -191,6 +193,13 @@ internal fun AssistSettingsContent(
                 checked = uiState.isListeningChimeEnabled,
                 canToggle = true,
                 onToggle = onToggleListeningChime,
+            )
+
+            SettingsSwitchRow(
+                text = stringResource(commonR.string.assist_always_continue_enable),
+                checked = uiState.isAlwaysContinueEnabled,
+                canToggle = true,
+                onToggle = onToggleAlwaysContinue,
             )
 
             Spacer(modifier = Modifier.height(HADimens.SPACE2))
@@ -460,6 +469,7 @@ private fun AssistSettingsContentPreview() {
             hasAudioPermission = true,
             onSetDefaultAssistant = {},
             onToggleListeningChime = {},
+            onToggleAlwaysContinue = {},
             onToggleWakeWord = {},
             onSelectWakeWord = {},
             onStartTestWakeWord = {},
@@ -483,6 +493,7 @@ private fun AssistSettingsContentNotDefaultPreview() {
             hasAudioPermission = false,
             onSetDefaultAssistant = {},
             onToggleListeningChime = {},
+            onToggleAlwaysContinue = {},
             onToggleWakeWord = {},
             onSelectWakeWord = {},
             onStartTestWakeWord = {},
@@ -506,6 +517,7 @@ private fun AssistSettingsContentUnsupportedDevicePreview() {
             hasAudioPermission = true,
             onSetDefaultAssistant = {},
             onToggleListeningChime = {},
+            onToggleAlwaysContinue = {},
             onToggleWakeWord = {},
             onSelectWakeWord = {},
             onStartTestWakeWord = {},

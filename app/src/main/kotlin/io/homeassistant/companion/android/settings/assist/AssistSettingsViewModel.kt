@@ -24,6 +24,7 @@ data class AssistSettingsUiState(
     val isLoading: Boolean = true,
     val isDefaultAssistant: Boolean = false,
     val isListeningChimeEnabled: Boolean = true,
+    val isAlwaysContinueEnabled: Boolean = false,
     val isWakeWordEnabled: Boolean = false,
     val selectedWakeWordModel: MicroWakeWordModelConfig? = null,
     val availableModels: List<MicroWakeWordModelConfig> = emptyList(),
@@ -56,6 +57,7 @@ class AssistSettingsViewModel @Inject internal constructor(
             val selectedModel = assistConfigManager.getSelectedWakeWordModel() ?: models.firstOrNull()
             val isDefaultAssistant = defaultAssistantManager.isDefaultAssistant()
             val isListeningChimeEnabled = assistConfigManager.isListeningChimeEnabled()
+            val isAlwaysContinueEnabled = assistConfigManager.isAlwaysContinueEnabled()
 
             if (!isDefaultAssistant && isEnabled) {
                 assistConfigManager.setWakeWordEnabled(false)
@@ -67,6 +69,7 @@ class AssistSettingsViewModel @Inject internal constructor(
                     isLoading = false,
                     isDefaultAssistant = isDefaultAssistant,
                     isListeningChimeEnabled = isListeningChimeEnabled,
+                    isAlwaysContinueEnabled = isAlwaysContinueEnabled,
                     isWakeWordEnabled = isEnabled,
                     selectedWakeWordModel = selectedModel,
                     availableModels = models,
@@ -114,6 +117,16 @@ class AssistSettingsViewModel @Inject internal constructor(
         viewModelScope.launch {
             assistConfigManager.setListeningChimeEnabled(enabled)
             _uiState.update { it.copy(isListeningChimeEnabled = enabled) }
+        }
+    }
+
+    /**
+     * Toggle whether Assist reopens the microphone after every spoken response.
+     */
+    fun onToggleAlwaysContinue(enabled: Boolean) {
+        viewModelScope.launch {
+            assistConfigManager.setAlwaysContinueEnabled(enabled)
+            _uiState.update { it.copy(isAlwaysContinueEnabled = enabled) }
         }
     }
 

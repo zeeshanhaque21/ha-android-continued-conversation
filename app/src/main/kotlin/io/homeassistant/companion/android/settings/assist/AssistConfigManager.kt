@@ -61,6 +61,16 @@ interface AssistConfigManager {
      * Sets whether a chime plays when Assist starts listening without the user tapping the screen.
      */
     suspend fun setListeningChimeEnabled(enabled: Boolean)
+
+    /**
+     * Returns whether Assist reopens the microphone after every spoken response.
+     */
+    suspend fun isAlwaysContinueEnabled(): Boolean
+
+    /**
+     * Sets whether Assist reopens the microphone after every spoken response.
+     */
+    suspend fun setAlwaysContinueEnabled(enabled: Boolean)
 }
 
 class AssistConfigManagerImpl @Inject constructor(
@@ -116,5 +126,11 @@ class AssistConfigManagerImpl @Inject constructor(
 
     override suspend fun setListeningChimeEnabled(enabled: Boolean) {
         prefsRepository.setAssistListeningChimeEnabled(enabled)
+    }
+
+    override suspend fun isAlwaysContinueEnabled(): Boolean = prefsRepository.isAssistAlwaysContinueEnabled()
+
+    override suspend fun setAlwaysContinueEnabled(enabled: Boolean) {
+        prefsRepository.setAssistAlwaysContinueEnabled(enabled)
     }
 }
