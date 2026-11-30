@@ -280,10 +280,16 @@ target_link_libraries(${CMAKE_PROJECT_NAME}
     log
 )
 
-# HWAddressSanitizer for debug builds on ARM64 only.
+# HWAddressSanitizer for debug builds on ARM64 only, opt-in with -DENABLE_HWASAN=ON because the
+# library fails to load on devices whose image does not ship the HWASan runtime.
 # Requires c++_shared STL (NDK default since r25, c++_static is incompatible).
 # See https://developer.android.com/ndk/guides/hwasan
-if(CMAKE_BUILD_TYPE STREQUAL "Debug" AND CMAKE_ANDROID_ARCH_ABI STREQUAL "arm64-v8a")
+option(ENABLE_HWASAN "Build the debug native library with HWAddressSanitizer" OFF)
+if(ENABLE_HWASAN AND CMAKE_BUILD_TYPE STREQUAL "Debug" AND CMAKE_ANDROID_ARCH_ABI STREQUAL "arm64-v8a")
     target_compile_options(${CMAKE_PROJECT_NAME} PUBLIC -fsanitize=hwaddress -fno-omit-frame-pointer)
     target_link_options(${CMAKE_PROJECT_NAME} PUBLIC -fsanitize=hwaddress)
+elseif(CMAKE_BUILD_TYPE STREQUAL "Debug")
+    # The wake word model runs continuously, so keep the native code optimized even in debug builds.
+    set(CMAKE_C_FLAGS_DEBUG "-O2 -g")
+    set(CMAKE_CXX_FLAGS_DEBUG "-O2 -g")
 endif()
